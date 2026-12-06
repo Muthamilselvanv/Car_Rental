@@ -1,0 +1,12 @@
+fastapi==0.124.4
+uvicorn==0.38.0
+sqlalchemy==2.0.45
+alembic==1.17.2
+psycopg[binary]==3.3.2
+pydantic-settings==2.12.0
+pydantic[email]==2.12.5
+argon2-cffi==25.1.0
+PyJWT==2.10.1
+Jinja2==3.1.6
+pytest==9.0.2
+httpx==0.28.1

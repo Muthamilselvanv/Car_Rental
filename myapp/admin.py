@@ -27,22 +27,6 @@ class LogindataAdmin(admin.ModelAdmin):
 
 logger = logging.getLogger(__name__)
 
-def send_sms(phone_number, message):
-    try:
-        from twilio.rest import Client
-        account_sid = 'AC9a54847635c5e55d3dc802cb7439d3e0'
-        auth_token = '80a776f2b9e85d34d42e3ccd97dfcd7d'
-        client = Client(account_sid, auth_token)
-
-        message = client.messages.create(
-            body=message,
-            from_='+17632601932',
-            to=phone_number
-        )
-        logger.info(f"SMS sent to {phone_number}: {message.sid}")
-    except Exception as e:
-        logger.error(f"Failed to send SMS to {phone_number}: {e}")
-
 @admin.register(MyReserve)
 class MyReserveAdmin(admin.ModelAdmin):
     list_display = ['Car', 'name', 'email', 'approved', 'declined']

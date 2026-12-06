@@ -21,7 +21,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-5ob2pq0&r-+40b%wv=t)0v2i43$!qplp!gj&#+8k-(aq$h%)o#'
+SECRET_KEY = os.getenv("LEGACY_DJANGO_SECRET_KEY", "")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -148,23 +148,10 @@ CRISPY_TEMPLATE_PACK = "bootstrap4"
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-TWILIO_ACCOUNT_SID = 'AC9a54847635c5e55d3dc802cb7439d3e0'
-TWILIO_AUTH_TOKEN = '80a776f2b9e85d34d42e3ccd97dfcd7d'
-TWILIO_PHONE_NUMBER = '+17632601932'
+TWILIO_ACCOUNT_SID = os.getenv("TWILIO_ACCOUNT_SID", "")
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
+TWILIO_PHONE_NUMBER = os.getenv("TWILIO_PHONE_NUMBER", "")
 
 # EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 #
-# STRIPE_PUBLIC_KEY = 'pk_test_51PTiN0RqKyTkhquYF26ETJUh2UZR6ZrYlvL7giDiFTsNK2QjHeyfzYEBAaPbRbENEmfvMnTpc4PLiaeFGNtT96xU00iEl9iVC1'
-# STRIPE_SECRET_KEY = 'sk_test_51PTiN0RqKyTkhquYIbbZQDIn9Bl0XSexVdbL1t4pFrO5fnYhIPLfM2NtFNSdHoh0QWX5d38ZzCW9yu1TycAZqyor00JNscfOzt'
 # YOUR_DOMAIN = 'http://127.0.0.1:8000/'
-
-
-# RAZORPAY_API_KEY = 'rzp_test_QQALSabmmwQQLl'
-# RAZORPAY_API_SECRET = 'XX1HWzDQHEw0JRlAiIfhBKEs'
-
-
-
-
-
-
-
