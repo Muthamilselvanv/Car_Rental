@@ -1,4 +1,4 @@
-# Apex Drive Car Rental
+# MXDrive Car Rental
 
 FastAPI serves the JSON API and Jinja/JavaScript frontend on one origin. The application entry point is `rental.main:app`. PostgreSQL is the production database. Local SQLite uses a new file under `.rental-dev/`. The original Django sources and database are retained for migration reference and are outside the FastAPI runtime.
 
@@ -103,3 +103,8 @@ The migration is prepared for a fresh PostgreSQL schema. Legacy data import requ
 For a separate PostgreSQL test database, set `APEX_TEST_DATABASE_URL` in Command Prompt before running the same suite.
 
 The default suite provisions temporary SQLite. The optional PostgreSQL suite clears application test tables between cases. Point it only at a disposable, separate database whose name ends in `_test`.
+
+The MXDrive About page artwork and logo were created for this redesign. Vehicle
+listing photographs are existing repository assets used by the development
+catalog. Confirm commercial publication rights or replace them with
+fleet-owned photography before publishing the catalog.

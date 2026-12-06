@@ -84,12 +84,16 @@ def test_catalog_quote_booking_and_cancellation():
     booked = response.json()
     assert booked["total"] == quote.json()["total"]
     assert booked["status"] == "pending"
+    assert [row["id"] for row in http.get("/api/v1/bookings?view=upcoming").json()] == [booked["id"]]
+    assert http.get("/api/v1/bookings?view=active").json() == []
     assert http.get("/api/v1/cars", params=dates).json()["total"] == 5
     assert http.post("/api/v1/bookings", json=data).status_code == 409
     stranger = client()
     stranger.post("/api/v1/auth/register", json={"email": "other@example.com", "name": "Other", "password": "Another safe password"})
     assert stranger.post(f"/api/v1/bookings/{booked['id']}/cancel").status_code == 404
     assert http.post(f"/api/v1/bookings/{booked['id']}/cancel").json()["status"] == "cancelled"
+    assert http.get("/api/v1/bookings?view=upcoming").json() == []
+    assert [row["id"] for row in http.get("/api/v1/bookings?view=cancelled").json()] == [booked["id"]]
     assert http.get("/api/v1/cars", params=dates).json()["total"] == 6
 
 
@@ -151,3 +155,8 @@ def test_public_pages_contact_and_browser_origin():
     assert http.post("/api/v1/contact", json=data).status_code == 201
     sign_in(http, "admin")
     assert http.get("/api/v1/admin/inquiries").json()[0]["message"] == data["message"]
+    details = {**data, "subject": "Booking", "phone": "+91 90000 00000"}
+    assert http.post("/api/v1/contact", json=details).status_code == 201
+    stored = http.get("/api/v1/admin/inquiries").json()[0]
+    assert stored["phone"] == details["phone"]
+    assert stored["subject"] == details["subject"]

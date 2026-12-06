@@ -1,3 +1,5 @@
+import {categoryPicker} from "./category-picker.js";
+
 const qs = (selector, root = document) => root.querySelector(selector);
 const page = document.body.dataset.page;
 const filtersInUrl = new URLSearchParams(location.search);
@@ -13,15 +15,20 @@ const safeImage = (url) => /^\/(assets|fleet)\/[\w./-]+$/.test(url) ? url : "/as
 const dateLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 async function api(path, options = {}) {
-  const response = await fetch("/api/v1" + path, {
-    ...options,
-    headers: {"X-Rental-Request": "1", ...(options.body ? {"Content-Type": "application/json"} : {})},
-  });
+  let response;
+  try {
+    response = await fetch("/api/v1" + path, {
+      ...options,
+      headers: {"X-Rental-Request": "1", ...(options.body ? {"Content-Type": "application/json"} : {})},
+    });
+  } catch {
+    throw new Error("MXDrive could not connect. Check that the server is running and try again.");
+  }
   if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const detail = data.error?.fields?.map((error) => [error.field, error.message].filter(Boolean).join(": ")).join(". ");
-    const error = new Error(detail || data.error?.message || "The request could not be completed.");
+    const error = new Error(detail || data.error?.message || (response.status >= 500 ? "MXDrive could not process this request. Try again, or check the application server log." : `This request was declined (HTTP ${response.status}).`));
     error.status = response.status;
     throw error;
   }
@@ -50,9 +57,11 @@ function submit(form, action) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = event.submitter ?? qs("button", form);
-    const label = button.textContent;
+    if (button.disabled) return;
+    const label = qs("[data-submit-label]", button) ?? button;
+    const initialLabel = label.textContent;
     button.disabled = true;
-    button.textContent = "Please wait…";
+    label.textContent = button.dataset.loadingLabel ?? "Please wait…";
     feedback(form, "");
     try {
       await action(getData(form), form);
@@ -60,7 +69,7 @@ function submit(form, action) {
       feedback(form, error.message);
     } finally {
       button.disabled = false;
-      button.textContent = label;
+      label.textContent = initialLabel;
     }
   });
 }
@@ -88,14 +97,18 @@ function carCards(vehicles, params) {
   const dates = new URLSearchParams();
   for (const field of ["pickup_date", "return_date"]) if (params.has(field)) dates.set(field, params.get(field));
   const query = dates.size ? "?" + dates : "";
+  const hasDates = dates.has("pickup_date") && dates.has("return_date");
   return vehicles.map((car) => `<article class="card">
     <a href="/cars/${car.id}${query}" aria-label="View ${esc(car.name)}">
       <img src="${safeImage(car.image)}" alt="${esc(car.name)}" loading="lazy">
     </a>
-    <div class="card-body"><small>${esc(car.location)}</small><h3>${esc(car.name)}</h3>
+    <div class="card-body"><div class="card-caption"><small>${esc(car.location)}</small>${hasDates ? '<span class="vehicle-tag">Available for your dates</span>' : ""}</div><h3>${esc(car.name)}</h3>
       <div class="card-meta"><span>${esc(car.transmission)}</span><span>·</span><span>${esc(car.fuel)}</span><span>·</span><span>${car.seats} seats</span></div>
       <div class="card-foot"><span><strong>${money(car.rate)}</strong> <small>/ day</small></span>
-        <a class="button outline small" href="/cars/${car.id}${query}">View car <span aria-hidden="true">→</span></a></div>
+        </div><div class="card-actions">
+          <a class="button outline small" href="/cars/${car.id}${query}">View details</a>
+          <a class="button dark small" href="/cars/${car.id}${query}#quote">Book now <span aria-hidden="true">→</span></a>
+        </div>
     </div></article>`).join("");
 }
 
@@ -106,7 +119,9 @@ async function catalog() {
 
   async function load(params) {
     const turn = ++generation;
-    notice(grid, "Loading vehicles…");
+    grid.setAttribute("aria-busy", "true");
+    grid.innerHTML = '<span class="visually-hidden" role="status">Loading vehicles…</span>' +
+      '<div class="car-skeleton" aria-hidden="true"></div>'.repeat(3);
     if (form) {
       qs("#results").textContent = "";
       qs("#pagination").replaceChildren();
@@ -134,18 +149,21 @@ async function catalog() {
       }
     } catch (error) {
       if (generation === turn) notice(grid, error.message);
+    } finally {
+      if (generation === turn) grid.removeAttribute("aria-busy");
     }
   }
 
   if (!form) {
     dateFields(qs("#home-search"));
-    await load(new URLSearchParams({limit: "3"}));
+    await Promise.all([load(new URLSearchParams({limit: "3"})), loadHomeCategories()]);
     return;
   }
-  const categories = await api("/categories").catch(() => []);
-  for (const category of categories) form.elements.category.add(new Option(category.name, category.id));
+  const categories = await api("/categories").catch(() => null);
+  if (categories) for (const category of categories) form.elements.category.add(new Option(category.name, category.id));
   for (const [name, value] of filtersInUrl) if (form.elements.namedItem(name)) form.elements[name].value = value;
   dateFields(form);
+  if (categories) categoryPicker(form.elements.category);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const params = new URLSearchParams(Object.entries(getData(form)).filter(([, value]) => value !== ""));
@@ -155,8 +173,41 @@ async function catalog() {
   await load(new URLSearchParams([...filtersInUrl].filter(([, value]) => value !== "")));
 }
 
+async function loadHomeCategories() {
+  const target = qs("#home-categories");
+  try {
+    const categories = await api("/categories");
+    if (!categories.length) {
+      notice(target, "Vehicle categories will appear as they are added.");
+      return;
+    }
+    target.innerHTML = categories.map(category => `<a class="category-tile" href="/cars?category=${category.id}">
+      <span>${esc(category.name)}</span><span aria-hidden="true">→</span></a>`).join("");
+  } catch (error) {
+    notice(target, error.message);
+  }
+}
+
 function authentication() {
   const form = qs("#auth-form");
+  const next = filtersInUrl.get("next");
+  const safeNext = next && /^\/cars\/\d+(?:\?|$)/.test(next);
+  if (page === "login") {
+    const password = form.elements.password;
+    const toggle = qs(".password-toggle", form);
+    toggle.hidden = false;
+    toggle.onclick = () => {
+      const reveal = password.type === "password";
+      password.type = reveal ? "text" : "password";
+      toggle.textContent = reveal ? "Hide" : "Show";
+      toggle.setAttribute("aria-label", reveal ? "Hide password" : "Show password");
+    };
+    form.addEventListener("input", () => {
+      password.removeAttribute("aria-invalid");
+      feedback(form, "");
+    });
+    if (safeNext) qs(".sign-in-register a").href = "/register?" + new URLSearchParams({next});
+  }
   const token = new URLSearchParams(location.hash.slice(1)).get("token");
   if (page === "reset-password" && token) history.replaceState(null, "", location.pathname);
   submit(form, async (data) => {
@@ -171,9 +222,17 @@ function authentication() {
       location.assign("/login");
       return;
     }
-    const user = await api("/auth/" + page, json("POST", data));
-    const next = filtersInUrl.get("next");
-    const safeNext = next && /^\/cars\/\d+(?:\?|$)/.test(next);
+    let user;
+    try {
+      user = await api("/auth/" + page, json("POST", data));
+    } catch (error) {
+      if (page === "login" && error.status === 401) {
+        form.elements.password.setAttribute("aria-invalid", "true");
+        form.elements.password.focus();
+        throw new Error("Check your email address and password, then try again.");
+      }
+      throw error;
+    }
     location.assign(safeNext ? next : user.role === "admin" ? "/admin" : "/bookings");
   });
 }
@@ -192,6 +251,7 @@ async function detail() {
       <button class="button outline">Check availability</button><p class="feedback" role="status" hidden></p>
     </form><div id="reserve"></div></aside></div>`;
   const form = qs("#quote", target);
+  if (location.hash === "#quote") qs("input", form).focus();
   const bookBox = qs("#reserve");
   dateFields(form);
   form.addEventListener("input", () => {
@@ -228,7 +288,7 @@ async function detail() {
 
 function bookingRow(row, action = "") {
   return `<div class="row-item"><div><strong>${esc(row.car_name)} · #${row.id}</strong>
-    <p>${esc(row.pickup_date)} → ${esc(row.return_date)} · ${money(row.total)} · ${esc(row.status)}</p>
+    <p>${esc(row.pickup_date)} → ${esc(row.return_date)} · ${money(row.total)}</p><span class="status-chip status-${esc(row.status)}">${esc(row.status)}</span>
     </div><div class="aux-actions">${action}</div></div>`;
 }
 
@@ -251,10 +311,29 @@ async function bookings() {
     container.innerHTML = '<p class="notice"><a class="text-link" href="/login">Sign in</a> to view your bookings.</p>';
     return;
   }
+  qs("#dashboard-welcome").textContent = `Welcome back, ${user.name}. Track your rentals and update your profile here.`;
+  qs("#dashboard-sidebar").hidden = false;
+  let view = "all";
+  let generation = 0;
+  const views = {all: "All bookings", upcoming: "Upcoming", active: "Active rentals", completed: "Completed", cancelled: "Cancelled"};
+  container.innerHTML = `<div class="booking-toolbar" role="group" aria-label="Filter bookings">
+    ${Object.entries(views).map(([key, label]) => `<button type="button" class="button outline small" data-view="${key}" aria-pressed="${key === view}">${label}</button>`).join("")}
+    </div><div id="booking-results"></div>`;
+  const results = qs("#booking-results");
+  container.querySelectorAll("[data-view]").forEach(button => {
+    button.onclick = () => {
+      view = button.dataset.view;
+      container.querySelectorAll("[data-view]").forEach(option => option.setAttribute("aria-pressed", option === button));
+      load();
+    };
+  });
   async function load(index = 1) {
+    const turn = ++generation;
+    notice(results, "Loading bookings…");
     try {
-      const rows = await api("/bookings?page=" + index);
-      container.innerHTML = `<div class="panel">${rows.length ? rows.map((row) => {
+      const rows = await api(`/bookings?page=${index}&view=${view}`);
+      if (turn !== generation) return;
+      results.innerHTML = `<div class="panel">${rows.length ? rows.map((row) => {
         const canCancel = ["pending", "confirmed"].includes(row.status) && row.pickup_date > dateLocal();
         const cancel = canCancel ? `<button class="button outline small" data-cancel="${row.id}">Cancel booking</button>` : "";
         const payment = row.status === "confirmed" ? `<button class="button outline small" data-payment="${row.id}">Payment instructions</button>` : "";
@@ -265,10 +344,10 @@ async function bookings() {
         const success = document.createElement("p");
         success.className = "notice";
         success.textContent = "Booking requested. You can track its status here.";
-        container.prepend(success);
+        results.prepend(success);
       }
-      paging(container, index, rows.length, load);
-      for (const button of container.querySelectorAll("[data-payment]")) {
+      paging(results, index, rows.length, load);
+      for (const button of results.querySelectorAll("[data-payment]")) {
         button.onclick = async () => {
           button.disabled = true;
           try {
@@ -279,18 +358,18 @@ async function bookings() {
               link.className = "button outline small";
               link.textContent = "Open UPI app";
               button.replaceWith(link);
-              feedback(container, "Payments are reconciled manually by support.", true);
+              feedback(results, "Payments are reconciled manually by support.", true);
             } else {
-              feedback(container, "Contact support for payment instructions.", true);
+              feedback(results, "Contact support for payment instructions.", true);
             }
           } catch (error) {
-            feedback(container, error.message);
+            feedback(results, error.message);
           } finally {
             button.disabled = false;
           }
         };
       }
-      for (const button of container.querySelectorAll("[data-cancel]")) {
+      for (const button of results.querySelectorAll("[data-cancel]")) {
         button.onclick = async () => {
           if (!window.confirm("Cancel this booking?")) return;
           button.disabled = true;
@@ -298,13 +377,13 @@ async function bookings() {
             await api(`/bookings/${button.dataset.cancel}/cancel`, {method: "POST"});
             await load(index);
           } catch (error) {
-            feedback(container, error.message);
+            feedback(results, error.message);
             button.disabled = false;
           }
         };
       }
     } catch (error) {
-      notice(container, error.message);
+      if (turn === generation) notice(results, error.message);
     }
   }
   const profile = qs("#profile");
@@ -353,7 +432,7 @@ async function admin() {
             `<button class="button outline small" data-id="${row.id}" data-state="${state}">Mark ${state}</button>`).join(""));
         }
         if (group === "customers") return `<div class="row-item"><span>${esc(row.name)} · ${esc(row.email)}</span><button class="button outline small" data-id="${row.id}" data-state="${!row.active}">${row.active ? "Deactivate" : "Activate"}</button></div>`;
-        if (group === "inquiries") return `<div class="row-item"><div><strong>${esc(row.name)} · ${esc(row.email)}</strong><p>${esc(row.message)}</p></div></div>`;
+        if (group === "inquiries") return `<div class="row-item"><div><strong>${esc(row.name)} · ${esc(row.email)}</strong><p>${esc(row.subject || "General inquiry")}${row.phone ? ` · ${esc(row.phone)}` : ""}</p><p>${esc(row.message)}</p></div></div>`;
         return `<div class="row-item"><span>${esc(row.name)}${group === "cars" ? ` · ${esc(row.location)} · ${money(row.rate)} · ${row.active ? "Active" : "Hidden"}` : ""}</span><button class="button outline small" data-id="${row.id}">Edit</button></div>`;
       }).join("") || '<p class="notice">No records on this page.</p>';
       if (group !== "categories") paging(list, index, rows.length, load);
@@ -429,11 +508,21 @@ async function start() {
   if (page === "contact") {
     const form = qs("#contact-form");
     submit(form, async (data) => {
-      const result = await api("/contact", json("POST", data));
+      const result = await api("/contact", json("POST", {...data, phone: data.phone || null}));
       form.reset();
       feedback(form, result.message, true);
     });
   }
+}
+
+if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) if (entry.isIntersecting) {
+      entry.target.classList.add("revealed");
+      observer.unobserve(entry.target);
+    }
+  }, {threshold: 0.12});
+  document.querySelectorAll(".reveal").forEach(section => observer.observe(section));
 }
 
 start().catch((error) => notice(qs("#detail") || qs("#admin") || qs("main"), error.message));

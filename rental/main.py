@@ -1,3 +1,4 @@
+from typing import Literal
 import hashlib
 import secrets
 from datetime import date, timedelta
@@ -20,7 +21,7 @@ from .bookings import overlapping, quote, reserve
 from .db import Booking, Car, Category, Inquiry, Reset, Session, User, settings, utcnow
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="Apex Drive Rental API", version="1.0.0")
+app = FastAPI(title="MXDrive Rental API", version="1.0.0")
 app.mount("/assets", StaticFiles(directory=ROOT / "rental/ui"), name="assets")
 app.mount("/fleet", StaticFiles(directory=ROOT / "static/uploads"), name="fleet")
 templates = Jinja2Templates(directory=ROOT / "rental/ui")
@@ -248,17 +249,28 @@ def create_booking(data: s.BookingInput, user: Customer, db: Db):
     return booking_data(booking, db.get(Car, booking.car_id).name)
 
 
-def booking_list(db: Db, user_id=None, page=1):
+def booking_list(db: Db, user_id=None, page=1, view="all"):
     query = select(Booking, Car.name).join(Car, Car.id == Booking.car_id)
     if user_id is not None:
         query = query.where(Booking.user_id == user_id)
+    today = date.today()
+    if view == "upcoming":
+        query = query.where(
+            (Booking.status == "pending") & (Booking.pickup_date >= today)
+            | (Booking.status == "confirmed") & (Booking.pickup_date > today)
+        )
+    elif view == "active":
+        query = query.where(Booking.status == "confirmed", Booking.pickup_date <= today, Booking.return_date > today)
+    elif view in {"completed", "cancelled"}:
+        query = query.where(Booking.status == view)
     rows = db.execute(query.order_by(Booking.id.desc()).limit(25).offset((page - 1) * 25))
     return [booking_data(booking, name) for booking, name in rows]
 
 
 @api.get("/bookings", response_model=list[s.BookingOut])
-def my_bookings(user: Customer, db: Db, page: int = Query(1, ge=1)):
-    return booking_list(db, user.id, page)
+def my_bookings(user: Customer, db: Db, page: int = Query(1, ge=1),
+                view: Literal["all", "upcoming", "active", "completed", "cancelled"] = "all"):
+    return booking_list(db, user.id, page, view)
 
 
 @api.get("/bookings/{booking_id}/payment")
@@ -269,7 +281,7 @@ def payment_instructions(booking_id: int, user: Customer, db: Db):
     if booking.status != "confirmed" or not settings.upi_id:
         return {"upi_url": None}
     parameters = urlencode({"pa": settings.upi_id, "pn": settings.upi_name, "am": str(booking.total),
-                            "cu": "INR", "tn": f"Apex Drive booking {booking.id}"})
+                            "cu": "INR", "tn": f"MXDrive booking {booking.id}"})
     return {"upi_url": f"upi://pay?{parameters}"}
 
 
@@ -389,7 +401,7 @@ def staff_booking_status(booking_id: int, data: s.BookingStatus, tasks: Backgrou
         commit(db)
         if settings.smtp_host and settings.mail_from:
             email = db.get(User, booking.user_id).email
-            tasks.add_task(auth.send_email, email, "Apex Drive booking update",
+            tasks.add_task(auth.send_email, email, "MXDrive booking update",
                            f"Booking #{booking.id} is now {booking.status}. View it in your rental account.")
     return booking_data(booking, db.get(Car, booking.car_id).name)
 
@@ -397,7 +409,7 @@ def staff_booking_status(booking_id: int, data: s.BookingStatus, tasks: Backgrou
 @api.get("/admin/inquiries")
 def staff_inquiries(_staff: Staff, db: Db, page: int = Query(1, ge=1)):
     rows = db.scalars(select(Inquiry).order_by(Inquiry.id.desc()).offset((page - 1)*25).limit(25))
-    return [{"id": row.id, "name": row.name, "email": row.email, "message": row.message} for row in rows]
+    return [{"id": row.id, "name": row.name, "email": row.email, "phone": row.phone, "subject": row.subject, "message": row.message} for row in rows]
 
 
 app.include_router(api)

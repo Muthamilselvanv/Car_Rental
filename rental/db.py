@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     mail_from: str = ""
     upi_id: str = ""
-    upi_name: str = "Apex Drive"
+    upi_name: str = "MXDrive"
 
 
 settings = Settings()
@@ -116,5 +116,7 @@ class Inquiry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(254))
+    phone: Mapped[str | None] = mapped_column(String(24))
+    subject: Mapped[str | None] = mapped_column(String(32))
     message: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

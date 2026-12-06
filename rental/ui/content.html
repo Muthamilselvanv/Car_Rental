@@ -1,0 +1,28 @@
+{% macro faq(questions) %}
+<div class="faq-list">
+  {% for question, answer in questions %}
+  <details><summary>{{ question }}</summary><p>{{ answer }}</p></details>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro cta(title, description) %}
+<section class="cta-band reveal">
+  <div><h2>{{ title }}</h2><p>{{ description }}</p></div>
+  <a href="/cars" class="button primary">Explore cars <span aria-hidden="true">→</span></a>
+</section>
+{% endmacro %}
+
+{% macro brand() %}
+<a class="brand" href="/" aria-label="MXDrive home">
+  <img src="/assets/mxdrive-symbol.svg" width="42" height="42" alt="">
+  <span class="brand-name">MX<span>Drive</span></span>
+</a>
+{% endmacro %}
+
+{% set rental_faq = [
+  ("How do I check whether a car is available?", "Choose a pickup city and your rental dates. You can also check dates and get a quote directly from a vehicle page."),
+  ("When is my booking confirmed?", "Your request first appears as Pending. You can follow its status in My bookings."),
+  ("Can I cancel a booking?", "You can cancel a pending or confirmed booking from your dashboard before the pickup date."),
+  ("How is the rental total calculated?", "MXDrive multiplies the displayed daily rate by the number of rental days. The pickup day is included and the return day is excluded.")
+] %}

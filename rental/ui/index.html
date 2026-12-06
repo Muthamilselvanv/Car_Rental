@@ -1,9 +1,12 @@
+{% from "content.html" import brand, faq, cta, rental_faq %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Apex Drive · Car Rental</title>
+  <title>{{ {'home':'Self-drive car rentals', 'cars':'Explore cars', 'about':'About us', 'contact':'Contact', 'detail':'Vehicle details', 'login':'Sign in', 'register':'Create an account', 'bookings':'My bookings', 'admin':'Admin dashboard', 'forgot-password':'Reset password', 'reset-password':'Choose a password'}.get(page, 'Page unavailable') }} | MXDrive</title>
+  <meta name="description" content="Explore MXDrive self-drive rentals. Compare vehicles and daily rates, check availability for your trip, and manage bookings online.">
+  <link rel="icon" type="image/svg+xml" href="/assets/mxdrive-symbol.svg">
   <link rel="stylesheet" href="/assets/site.css">
   <script type="module" src="/assets/site.js"></script>
 </head>
@@ -11,11 +14,11 @@
   <a class="skip" href="#content">Skip to content</a>
   <header class="header">
     <div class="shell header-inner">
-      <a class="brand" href="/" aria-label="Apex Drive home"><span class="mark" aria-hidden="true">→</span> apex<span>drive</span><small>CAR RENTAL</small></a>
+      {{ brand() }}
       <nav aria-label="Main navigation">
         <a href="/cars" {% if page in ['cars','detail'] %}aria-current="page"{% endif %}>Explore cars</a>
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
+        <a href="/about" {% if page == 'about' %}aria-current="page"{% endif %}>About</a>
+        <a href="/contact" {% if page == 'contact' %}aria-current="page"{% endif %}>Contact</a>
       </nav>
       <div class="account" id="account"><a class="button outline small" href="/login">Sign in <span aria-hidden="true">→</span></a></div>
     </div>
@@ -27,8 +30,8 @@
       <div class="shell hero-inner">
         <div class="hero-copy">
           <p class="eyebrow"><span></span> SELF-DRIVE CAR RENTALS</p>
-          <h1>The road<br> is <em>yours.</em></h1>
-          <p>Find the right car for your next trip, from a quick city break to a long weekend away.</p>
+          <h1>Your trip.<br><em>Your terms.</em></h1>
+          <p>Find a self-drive car for your city plans or weekend escape. Choose your dates and see the rental total before you book.</p>
           <a href="/cars" class="button primary">Explore the fleet <span aria-hidden="true">→</span></a>
         </div>
       </div>
@@ -45,15 +48,41 @@
       <div class="section-heading"><div><p class="eyebrow"><span></span> THE FLEET</p><h2>Find your drive.</h2></div><a class="text-link" href="/cars">View all cars <span aria-hidden="true">→</span></a></div>
       <div class="grid" id="vehicles" aria-live="polite"><p class="notice">Loading vehicles…</p></div>
     </section>
+    <section class="home-tint reveal">
+      <div class="shell section-block">
+        <div class="section-heading"><div><p class="eyebrow"><span></span> FIND YOUR FIT</p><h2>Browse by category.</h2></div></div>
+        <div id="home-categories" class="category-grid" aria-live="polite"><p class="notice">Loading categories…</p></div>
+      </div>
+    </section>
+    <section class="shell section-block reveal">
+      <h2>How MXDrive works</h2>
+      <div class="feature-grid">
+        <article><h3>Choose a car</h3><p>Filter the fleet by city, category, or the features you need.</p></article>
+        <article><h3>Check your dates</h3><p>See availability and the total for your rental before requesting it.</p></article>
+        <article><h3>Manage your trip</h3><p>Track confirmation and manage eligible bookings from your account.</p></article>
+      </div>
+    </section>
+    <section class="shell split-section reveal">
+      <div><p class="eyebrow"><span></span> WHY MXDRIVE</p><h2>Plan with confidence.</h2></div>
+      <div><h3>Clear daily rates</h3><p>Compare listed rates and check your total before submitting a request.</p><h3>Details that matter</h3><p>See seating, transmission, fuel type and pickup location as you browse.</p></div>
+    </section>
+    <section class="shell section-block reveal"><h2>Rental questions</h2>{{ faq(rental_faq) }}</section>
+    <div class="shell">{{ cta("Ready to go?", "Find a car that fits your plans, then choose your rental dates.") }}</div>
   {% elif page == 'cars' %}
     <section class="shell page-section">
-      <div class="section-heading"><div><p class="eyebrow"><span></span> THE FLEET</p><h1>Explore cars.</h1></div></div>
+      <div class="section-heading"><div><p class="eyebrow"><span></span> THE FLEET</p><h1>Explore cars.</h1><p class="page-intro">Compare vehicles, daily rates, and availability before you book.</p></div></div>
       <form id="filters" class="filter-panel">
         <label>Search<input name="q" placeholder="Make or model"></label>
         <label>Location<input name="location" placeholder="City"></label>
-        <label>Category<select name="category"><option value="">All categories</option></select></label>
+        <div class="category-field">
+          <label id="category-label" for="category-native">Category</label>
+          <select id="category-native" name="category"><option value="">All categories</option></select>
+          <button type="button" id="category-trigger" class="category-trigger" aria-labelledby="category-label category-value" aria-haspopup="listbox" aria-expanded="false" aria-controls="category-options" hidden><span id="category-value">All categories</span><span class="chevron" aria-hidden="true"></span></button>
+          <ul id="category-options" class="category-options" role="listbox" aria-labelledby="category-label" hidden></ul>
+        </div>
         <label>Transmission<select name="transmission"><option value="">Any</option><option>Automatic</option><option>Manual</option></select></label>
         <label>Fuel<select name="fuel"><option value="">Any</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Electric</option></select></label>
+        <label>Min. daily rate<input type="number" name="min_price" min="0" placeholder="₹"></label>
         <label>Max. daily rate<input type="number" name="max_price" min="0" placeholder="₹"></label>
         <label>Pickup<input type="date" name="pickup_date"></label>
         <label>Return<input type="date" name="return_date"></label>
@@ -63,39 +92,91 @@
       <p id="results" class="results" aria-live="polite"></p>
       <div class="grid" id="vehicles" aria-live="polite"></div><div class="pagination" id="pagination"></div>
     </section>
-  {% elif page in ['login','register','forgot-password','reset-password'] %}
+  {% elif page == 'login' %}
+    <section class="shell sign-in-page" aria-labelledby="sign-in-title">
+      <div class="sign-in-layout">
+        <img class="sign-in-photo" src="/assets/mxdrive-about.webp" alt="" width="1536" height="1024">
+        <div class="sign-in-panel">
+          <a class="text-link sign-in-back" href="/cars"><span aria-hidden="true">←</span> Explore cars</a>
+          <div class="sign-in-heading">
+            <h1 id="sign-in-title">Sign in</h1>
+            <p>Manage your bookings and pick up where you left off.</p>
+          </div>
+          <form id="auth-form" class="stack" method="post">
+            <label for="sign-in-email">Email address</label>
+            <input id="sign-in-email" name="email" type="email" inputmode="email" autocomplete="username" required maxlength="254" autocapitalize="none" spellcheck="false">
+            <div class="sign-in-password-label">
+              <label for="sign-in-password">Password</label>
+              <a href="/forgot-password">Forgot password?</a>
+            </div>
+            <div class="sign-in-password">
+              <input id="sign-in-password" name="password" type="password" autocomplete="current-password" required maxlength="128" aria-describedby="sign-in-feedback">
+              <button type="button" class="password-toggle" aria-controls="sign-in-password" aria-label="Show password" hidden>Show</button>
+            </div>
+            <p id="sign-in-feedback" class="feedback" role="status" hidden></p>
+            <button class="button primary sign-in-submit" type="submit" data-loading-label="Signing in…"><span data-submit-label>Sign in</span><span class="sign-in-arrow" aria-hidden="true">→</span></button>
+          </form>
+          <p class="sign-in-register">New to MXDrive? <a href="/register">Create an account</a></p>
+        </div>
+      </div>
+    </section>
+  {% elif page in ['register','forgot-password','reset-password'] %}
     <section class="shell page-section">
       <div class="form-card">
-        {% if page == 'login' %}<h1>Sign in.</h1><p>Access your profile and bookings.</p>
-        {% elif page == 'register' %}<h1>Create an account.</h1><p>Book cars and manage your rentals in one place.</p>
+        {% if page == 'register' %}<h1>Create an account.</h1><p>Book cars and manage your rentals in one place.</p>
         {% elif page == 'forgot-password' %}<h1>Reset password.</h1><p>Enter the email address on your account.</p>
         {% else %}<h1>Choose a new password.</h1>{% endif %}
         <form id="auth-form" class="stack">
           {% if page == 'register' %}<label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label><label>Phone <span class="muted">(optional)</span><input name="phone" type="tel" autocomplete="tel"></label>{% endif %}
           {% if page != 'reset-password' %}<label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>{% endif %}
-          {% if page != 'forgot-password' %}<label>Password<input name="password" type="password" autocomplete="{{ 'current-password' if page == 'login' else 'new-password' }}" required maxlength="128" {% if page != 'login' %}minlength="12" aria-describedby="password-help"{% endif %}></label>{% endif %}
+          {% if page != 'forgot-password' %}<label>Password<input name="password" type="password" autocomplete="new-password" required maxlength="128" minlength="12" aria-describedby="password-help"></label>{% endif %}
           {% if page in ['register','reset-password'] %}<small id="password-help">Use at least 12 characters.</small>{% endif %}
-          <button class="button primary">{{ {'login':'Sign in','register':'Create account','forgot-password':'Send reset link','reset-password':'Update password'}[page] }} <span aria-hidden="true">→</span></button>
+          <button class="button primary">{{ {'register':'Create account','forgot-password':'Send reset link','reset-password':'Update password'}[page] }} <span aria-hidden="true">→</span></button>
           <p class="feedback" role="status" hidden></p>
         </form>
-        {% if page == 'login' %}<div class="form-links"><a href="/forgot-password">Forgot password?</a><a href="/register">Create account</a></div>{% else %}<a class="text-link back" href="/login">Back to sign in</a>{% endif %}
+        <a class="text-link back" href="/login">Back to sign in</a>
       </div>
     </section>
   {% elif page == 'detail' %}
     <section class="shell page-section"><a class="text-link" href="/cars">← Explore cars</a><div id="detail"><p class="notice">Loading vehicle…</p></div></section>
   {% elif page == 'bookings' %}
-    <section class="shell page-section"><h1>My bookings.</h1><div id="bookings" aria-live="polite"></div><div id="profile"></div></section>
+    <section class="shell page-section">
+      <p class="eyebrow"><span></span> MY ACCOUNT</p><h1>My bookings.</h1><p class="page-intro" id="dashboard-welcome"></p>
+      <div class="customer-layout">
+        <aside class="dashboard-sidebar" id="dashboard-sidebar" hidden><nav aria-label="Account"><a href="#bookings">Booking history</a><a href="#profile">My profile</a><a href="/cars">Explore cars <span aria-hidden="true">→</span></a></nav></aside>
+        <div><div id="bookings" aria-live="polite"></div><div id="profile"></div></div>
+      </div>
+    </section>
   {% elif page == 'admin' %}
     <section class="shell page-section"><h1>Admin dashboard.</h1><div id="admin" aria-live="polite"><p class="notice">Loading dashboard…</p></div></section>
   {% elif page == 'contact' %}
-    <section class="shell page-section"><div class="form-card"><h1>Contact us.</h1><p>Ask about a rental or an existing booking.</p>
-      <form id="contact-form" class="stack"><label>Name<input name="name" required minlength="2" maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Message<textarea name="message" required minlength="5" maxlength="3000" rows="5"></textarea></label><button class="button primary">Send message</button><p class="feedback" role="status" hidden></p></form>
-    </div></section>
+    <section class="shell page-section">
+      <div class="contact-layout"><div><p class="eyebrow"><span></span> RENTAL SUPPORT</p><h1>Contact us.</h1><p class="page-intro">Have a question about a vehicle or a reservation? Send it to MXDrive here.</p><p>For an existing reservation, include your booking reference so we can find it.</p><a class="text-link back" href="/bookings">Find my booking reference →</a></div>
+      <div class="form-card"><form id="contact-form" class="stack">
+        <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label>
+        <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+        <label>Phone number <span class="muted">(optional)</span><input name="phone" type="tel" autocomplete="tel" maxlength="23" pattern="\+?[0-9][0-9 \-]{5,21}[0-9]"></label>
+        <label>Subject<select name="subject" required><option value="">Choose a topic</option><option>Booking</option><option>Fleet and availability</option><option>Payments</option><option>Other</option></select></label>
+        <label>Message<textarea name="message" required minlength="5" maxlength="3000" rows="5"></textarea></label>
+        <button class="button primary">Send message</button><p class="feedback" role="status" hidden></p>
+      </form></div></div>
+      <div class="section-block reveal"><h2>Common questions</h2>{{ faq(rental_faq) }}</div>
+    </section>
   {% elif page == 'about' %}
-    <section class="shell page-section about"><p class="eyebrow"><span></span> APEX DRIVE</p><h1>Self-drive car rentals.</h1><p>Choose a car and rental dates, then submit a booking request. Track its status and manage upcoming trips from your account.</p><a class="button primary" href="/cars">Explore cars <span aria-hidden="true">→</span></a></section>
+    <section class="shell page-section">
+      <div class="about-hero"><div><p class="eyebrow"><span></span> ABOUT MXDRIVE</p><h1>Rent a car with a clearer plan.</h1><p class="page-intro">MXDrive brings the details that shape a rental into one place, from choosing a car to managing your booking.</p><a href="/cars" class="button primary">Explore the fleet →</a></div>
+      <img src="/assets/mxdrive-about.webp" alt="Silver sports sedan at a mountain overlook" width="960" height="640"></div>
+      <div class="feature-grid section-block reveal">
+        <article><h3>Our mission</h3><p>Make self-drive rentals easier to compare, request, and manage.</p></article>
+        <article><h3>Our vision</h3><p>Give renters a clear view of the vehicle, terms, and cost before they commit to a trip.</p></article>
+        <article><h3>What guides us</h3><p>Clear prices, practical vehicle information, and access to your booking details whenever you need them.</p></article>
+      </div>
+      <div class="split-section reveal"><h2>Comfort and safety start with the right fit.</h2><div><p>Check seat count and transmission so the vehicle suits your passengers and driving needs. Ask us about any specific equipment or vehicle requirements before booking.</p><p>The quoted rental total and booking status are available online, so you can plan around both.</p></div></div>
+      {{ cta("Find your next rental", "Compare the fleet and check availability for your trip.") }}
+    </section>
   {% else %}<section class="shell page-section"><h1>Page unavailable.</h1><a class="text-link" href="/">Return home</a></section>{% endif %}
   </main>
 
-  <footer><div class="shell footer-inner"><a class="brand" href="/"><span class="mark" aria-hidden="true">→</span> apex<span>drive</span></a><nav aria-label="Footer"><a href="/cars">Explore cars</a><a href="/contact">Contact</a></nav><small>© Apex Drive</small></div></footer>
+  <footer><div class="shell footer-inner">{{ brand() }}<nav aria-label="Footer"><a href="/cars">Explore cars</a><a href="/about">About</a><a href="/contact">Contact</a></nav><small>© MXDrive</small></div></footer>
 </body>
 </html>

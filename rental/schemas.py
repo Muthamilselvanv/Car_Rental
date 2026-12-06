@@ -70,6 +70,8 @@ class CustomerStatus(Input):
 class InquiryInput(Input):
     name: str = Field(min_length=2, max_length=100)
     email: EmailStr
+    phone: str | None = Field(None, pattern=r"^\+?[0-9][0-9 ()-]{5,21}[0-9]$")
+    subject: Literal["Booking", "Fleet and availability", "Payments", "Other"] | None = None
     message: str = Field(min_length=5, max_length=3000)
 
 

@@ -70,4 +70,4 @@ def send_email(email: str, subject: str, body: str) -> None:
 
 def send_reset(email: str, token: str) -> None:
     link = f"{settings.public_origin.rstrip('/')}/reset-password#token={token}"
-    send_email(email, "Reset your Apex Drive password", f"Reset your password within 30 minutes: {link}")
+    send_email(email, "Reset your MXDrive password", f"Reset your password within 30 minutes: {link}")
